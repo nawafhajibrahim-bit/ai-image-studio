@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Image Studio — Local & Cloud</title>
+<style>
+  :root {
+    --bg: #0b1120; --card: #162032; --card2: #0f172a; --border: #283548;
+    --accent: #38bdf8; --ok: #22c55e; --purple: #a855f7; --warn: #f59e0b;
+    --danger: #ef4444; --text: #f1f5f9; --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 18px; }
+  .topbar { max-width: 1180px; margin: 0 auto 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--card); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 1.2rem; color: var(--accent); }
+  .hw-pill { font-size: 0.78rem; background: rgba(56,189,248,0.12); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); padding: 4px 10px; border-radius: 999px; }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .top-btn { background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 0.86rem; font-weight: 600; }
+  .top-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .container { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 420px 1fr; gap: 18px; }
+  @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: 12px; padding: 18px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(0,0,0,0.28); }
+  label { display: block; margin: 11px 0 4px; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+  textarea, input, select { width: 100%; background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.92rem; }
+  textarea:focus, input:focus, select:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 76px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .prompt-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .mini-btn { background: rgba(56,189,248,0.12); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); border-radius: 6px; padding: 4px 10px; font-size: 0.8rem; cursor: pointer; font-weight: 600; }
+  .mini-btn:hover { background: rgba(56,189,248,0.22); }
+  .chk-label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+  .chk-label input { width: auto; margin: 0; }
+
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+  .preset-btn { padding: 8px 6px; background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; text-align: center; font-size: 0.84rem; line-height: 1.3; }
+  .preset-btn strong { display: block; font-size: 0.88rem; }
+  .preset-btn small { color: var(--muted); font-size: 0.72rem; }
+  .preset-btn.active { border-color: var(--accent); background: rgba(56,189,248,0.14); }
+
+  .primary-btn { width: 100%; margin-top: 14px; padding: 12px; background: var(--accent); color: #0f172a; border: none; border-radius: 8px; font-weight: 800; font-size: 1rem; cursor: pointer; }
+  .primary-btn:disabled, .action-btn:disabled { opacity: 0.5; cursor: wait; }
+
+  .progress-box { margin-top: 14px; background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .progress-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; margin-bottom: 8px; }
+  .timer-pill { font-family: monospace; font-size: 0.92rem; font-weight: bold; color: var(--accent); background: rgba(56,189,248,0.12); padding: 3px 8px; border-radius: 6px; }
+  .bar-track { width: 100%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 0.25s ease; }
+  .bar-fill.done { background: linear-gradient(90deg, #16a34a, #22c55e); }
+  .status-detail { margin-top: 8px; font-size: 0.82rem; color: var(--muted); word-break: break-word; }
+
+  .preview { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 460px; }
+  .preview img { max-width: 100%; max-height: 560px; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); }
+  .result-badge { margin-top: 12px; padding: 8px 14px; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.35); color: #86efac; border-radius: 8px; font-size: 0.86rem; text-align: center; }
+  .translated-note { margin-top: 6px; font-size: 0.78rem; color: var(--muted); text-align: center; max-width: 90%; }
+  .actions-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; justify-content: center; }
+  .action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; text-decoration: none; border: none; cursor: pointer; }
+  .btn-download { background: var(--ok); color: #052e16; }
+  .btn-upscale { background: var(--purple); color: #faf5ff; }
+
+  .gallery { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+  .gallery img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+  .gallery img:hover { border-color: var(--accent); }
+
+  /* GPU Monitor */
+  .gpu-wrap { max-width: 1180px; margin: 18px auto 0; }
+  .gpu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; }
+  .gpu-metric { display: flex; flex-direction: column; gap: 5px; background: var(--card2); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .gpu-metric-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  .gpu-metric-value { font-size: 0.9rem; color: var(--text); font-weight: bold; }
+  .gpu-bar-track { width: 100%; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+  .gpu-bar { height: 100%; width: 0%; border-radius: 999px; transition: width 0.5s ease; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .gpu-bar-purple { background: linear-gradient(90deg, #7c3aed, #a855f7); }
+  .gpu-bar-warm   { background: linear-gradient(90deg, #ea580c, #f97316); }
+  .gpu-bar-yellow { background: linear-gradient(90deg, #b45309, #f59e0b); }
+  .gpu-bar-blue   { background: linear-gradient(90deg, #1d4ed8, #3b82f6); }
+  .gpu-bar-teal   { background: linear-gradient(90deg, #0f766e, #14b8a6); }
+
+  /* Modals */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; max-width: 720px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 20px; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+  .modal-head h2 { margin: 0; font-size: 1.1rem; color: var(--accent); }
+  .close-btn { background: transparent; border: none; color: var(--muted); font-size: 1.4rem; cursor: pointer; }
+  .item-card { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tag { display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.14); color: #7dd3fc; margin-inline-end: 6px; }
+  .tag.ok { background: rgba(34,197,94,0.15); color: #86efac; }
+  .danger-btn { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1 id="t-title">🎨 استوديو توليد الصور بالذكاء الاصطناعي</h1>
+    <span class="hw-pill" id="hwBadge">...</span>
+  </div>
+  <div class="top-actions">
+    <button class="top-btn" onclick="openModal('modelsModal')" id="t-btn-models">📦 النماذج</button>
+    <button class="top-btn" onclick="openModal('settingsModal')" id="t-btn-settings">⚙️ الإعدادات و API</button>
+    <button class="top-btn" onclick="toggleLang()" id="t-btn-lang">🌐 English</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <label id="t-lbl-engine">محرك التوليد (محلي أو API خارجي)</label>
+    <select id="engineSelect" onchange="onEngineChange()"></select>
+
+    <div id="localModelWrap">
+      <label id="t-lbl-model">النموذج المحلي (Model)</label>
+      <select id="model"></select>
+    </div>
+
+    <label id="t-lbl-prompt">الوصف (Prompt — عربي أو إنجليزي)</label>
+    <textarea id="prompt" placeholder="مثال: مدينة مستقبلية في الصحراء وقت الغروب، إضاءة سينمائية"></textarea>
+    <div class="prompt-tools">
+      <button type="button" class="mini-btn" onclick="translatePrompt()" id="t-btn-translate">🌐 ترجمة للإنجليزية</button>
+      <label class="chk-label">
+        <input type="checkbox" id="autoTranslateChk" checked onchange="saveQuickSetting()">
+        <span id="t-lbl-autotran">ترجمة تلقائية للعربي</span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div>
+        <label id="t-lbl-style">تحسين الأسلوب (Style)</label>
+        <select id="stylePreset">
+          <option value="">بدون إضافة / None</option>
+          <option value="cinematic lighting, dramatic atmosphere, film grain, 8k, ultra detailed">🎬 سينمائي / Cinematic</option>
+          <option value="photorealistic, 85mm lens, sharp focus, natural lighting, high detail">📷 واقعي / Photorealistic</option>
+          <option value="fantasy art, magical atmosphere, intricate details, concept art, 8k">🧙 خيالي / Fantasy Art</option>
+          <option value="anime style, vibrant colors, crisp lineart, studio quality">🎌 أنمي / Anime</option>
+          <option value="3d render, octane render, studio lighting, smooth textures, 8k">🧊 ثلاثي الأبعاد / 3D Render</option>
+        </select>
+      </div>
+      <div>
+        <label id="t-lbl-seed">Seed (-1 عشوائي)</label>
+        <input id="seed" type="number" value="-1">
+      </div>
+    </div>
+
+    <label id="t-lbl-neg">الوصف السلبي (Negative Prompt)</label>
+    <textarea id="neg" style="min-height:46px">ugly, blurry, low quality, deformed, bad anatomy, watermark, text</textarea>
+
+    <label id="t-lbl-speed">سرعة وجودة التوليد</label>
+    <div class="presets">
+      <button type="button" class="preset-btn" data-preset="fast" onclick="selectPreset('fast')">
+        <strong id="t-p-fast">⚡ سريع</strong>
+        <small id="t-p-fast-d">تجربة سريعة</small>
+      </button>
+      <button type="button" class="preset-btn active" data-preset="balanced" onclick="selectPreset('balanced')">
+        <strong id="t-p-bal">⚖️ متوسط</strong>
+        <small id="t-p-bal-d">جودة متوازنة</small>
+      </button>
+      <button type="button" class="preset-btn" data-preset="quality" onclick="selectPreset('quality')">
+        <strong id="t-p-qual">🎨 بطيء</strong>
+        <small id="t-p-qual-d">تفاصيل فائقة</small>
+      </button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label id="t-lbl-w">العرض (Width)</label>
+        <select id="width"><option value="512" selected>512</option><option value="640">640</option><option value="768">768</option><option value="1024">1024</option></select>
+      </div>
+      <div>
+        <label id="t-lbl-h">الارتفاع (Height)</label>
+        <select id="height"><option value="512" selected>512</option><option value="640">640</option><option value="768">768</option><option value="1024">1024</option></select>
+      </div>
+    </div>
+
+    <div id="localParamsWrap">
+      <div class="row">
+        <div>
+          <label id="t-lbl-steps">الخطوات (Steps)</label>
+          <input id="steps" type="number" value="20" min="1" max="60">
+        </div>
+        <div>
+          <label>CFG Scale</label>
+          <input id="cfg" type="number" value="7.0" step="0.5" min="1" max="20">
+        </div>
+      </div>
+      <label>Sampler</label>
+      <select id="sampler">
+        <option value="euler_a" selected>euler_a</option>
+        <option value="dpm++2m">dpm++2m</option>
+        <option value="euler">euler</option>
+        <option value="ddim_trailing">ddim_trailing</option>
+      </select>
+    </div>
+
+    <button id="genBtn" class="primary-btn" onclick="generate()">توليد الصورة</button>
+
+    <div class="progress-box">
+      <div class="progress-header">
+        <span id="pctLabel">0%</span>
+        <span id="timer" class="timer-pill">⏱️ 00:00.0</span>
+      </div>
+      <div class="bar-track"><div id="barFill" class="bar-fill"></div></div>
+      <div id="status" class="status-detail">جاهز</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card preview" id="preview">
+      <span id="t-preview-empty" style="color:var(--muted)">ستظهر الصورة المولدة هنا</span>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div id="t-gallery-title" style="font-size:0.95rem;color:var(--muted)">آخر الصور المولدة</div>
+      <div class="gallery" id="gallery"></div>
+    </div>
+  </div>
+</div>
+
+<!-- GPU Monitor Panel -->
+<div class="gpu-wrap">
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <span>🖥️</span>
+      <strong id="gpuTitle" style="color:var(--accent);font-size:0.98rem;">مراقب أداء كارت الشاشة</strong>
+      <span id="gpuDot" style="width:9px;height:9px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+      <span id="gpuStatus" style="font-size:0.82rem;color:var(--muted);">...</span>
+    </div>
+    <div class="gpu-grid">
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-load">⚡ ضغط الكارت (GPU Load)</div>
+        <div class="gpu-bar-track"><div id="g-busy" class="gpu-bar"></div></div>
+        <div class="gpu-metric-value"><span id="v-busy">0</span>%</div>
+      </div>
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-vram">🗂️ ذاكرة الكارت (VRAM)</div>
+        <div class="gpu-bar-track"><div id="g-vram" class="gpu-bar gpu-bar-purple"></div></div>
+        <div class="gpu-metric-value"><span id="v-vram-used">0</span> / <span id="v-vram-total">0</span> MB <small id="v-vram-pct" style="color:var(--muted)"></small></div>
+      </div>
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-temp">🌡️ الحرارة (Temp)</div>
+        <div class="gpu-bar-track"><div id="g-temp" class="gpu-bar gpu-bar-warm"></div></div>
+        <div class="gpu-metric-value"><span id="v-temp">0</span> °C</div>
+      </div>
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-pwr">⚡ الطاقة (Power)</div>
+        <div class="gpu-bar-track"><div id="g-power" class="gpu-bar gpu-bar-yellow"></div></div>
+        <div class="gpu-metric-value"><span id="v-power">0</span> W</div>
+      </div>
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-clk">🔄 تردد GPU</div>
+        <div class="gpu-bar-track"><div id="g-gpuclock" class="gpu-bar gpu-bar-blue"></div></div>
+        <div class="gpu-metric-value"><span id="v-gpuclock">0</span> MHz</div>
+      </div>
+      <div class="gpu-metric">
+        <div class="gpu-metric-label" id="t-g-mclk">💾 تردد الذاكرة</div>
+        <div class="gpu-bar-track"><div id="g-memclock" class="gpu-bar gpu-bar-teal"></div></div>
+        <div class="gpu-metric-value"><span id="v-memclock">0</span> MHz</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Models Modal -->
+<div class="modal-backdrop" id="modelsModal" onclick="if(event.target===this) closeModal('modelsModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="t-m-title">📦 إدارة النماذج المحلية</h2>
+      <button class="close-btn" onclick="closeModal('modelsModal')">×</button>
+    </div>
+    <div id="dlProgressBox" class="progress-box" style="display:none;margin-bottom:14px;">
+      <div class="progress-header"><span id="dlPct">0%</span><span id="dlTitle" style="font-size:0.84rem;color:var(--accent)"></span></div>
+      <div class="bar-track"><div id="dlBar" class="bar-fill"></div></div>
+      <div id="dlStatus" class="status-detail"></div>
+    </div>
+    <div id="catalogList"></div>
+  </div>
+</div>
+
+<!-- Settings & APIs Modal -->
+<div class="modal-backdrop" id="settingsModal" onclick="if(event.target===this) closeModal('settingsModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="t-s-title">⚙️ الإعدادات ومزودو API الخارجيين</h2>
+      <button class="close-btn" onclick="closeModal('settingsModal')">×</button>
+    </div>
+    <div class="row">
+      <div>
+        <label id="t-s-lang">لغة الواجهة (Language)</label>
+        <select id="cfgLang" onchange="changeLanguage(this.value)">
+          <option value="ar">العربية (Arabic)</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <div>
+        <label id="t-s-tran">ترجمة الوصف العربي تلقائياً</label>
+        <select id="cfgAutoTran" onchange="updateAutoTranslate(this.value === 'true')">
+          <option value="true">مفعل / Enabled</option>
+          <option value="false">معطل / Disabled</option>
+        </select>
+      </div>
+    </div>
+
+    <h3 style="margin:18px 0 8px;font-size:0.98rem;color:var(--accent)" id="t-s-providers">☁️ مزودو توليد الصور الخارجيون (APIs)</h3>
+    <div id="providersList"></div>
+
+    <h3 style="margin:18px 0 8px;font-size:0.95rem;color:var(--ok)" id="t-s-add">➕ إضافة مزود API جديد</h3>
+    <div class="row">
+      <div>
+        <label id="t-s-pname">الاسم (Name)</label>
+        <input id="newPName" placeholder="مثال: My Custom API">
+      </div>
+      <div>
+        <label id="t-s-ptype">النوع (Type)</label>
+        <select id="newPType">
+          <option value="pollinations">Pollinations-compatible (GET)</option>
+          <option value="huggingface">Hugging Face Inference (POST)</option>
+          <option value="openai_compatible">OpenAI Images API (POST /v1/images/generations)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Endpoint URL</label>
+        <input id="newPEndpoint" placeholder="https://...">
+      </div>
+      <div>
+        <label>Model ID</label>
+        <input id="newPModel" placeholder="flux / sdxl / dall-e-3">
+      </div>
+    </div>
+    <label>API Key (اختياري / Optional)</label>
+    <input id="newPKey" type="password" placeholder="sk-... / hf_...">
+    <button class="primary-btn" style="margin-top:12px" onclick="addProvider()" id="t-s-addbtn">إضافة المزود</button>
+  </div>
+</div>
+
+<script>
+const I18N = {
+  ar: {
+    title: "🎨 استوديو توليد الصور بالذكاء الاصطناعي",
+    btnModels: "📦 النماذج",
+    btnSettings: "⚙️ الإعدادات و API",
+    btnLang: "🌐 English",
+    lblEngine: "محرك التوليد (محلي أو API خارجي)",
+    lblModel: "النموذج المحلي (Model)",
+    lblPrompt: "الوصف (Prompt — عربي أو إنجليزي)",
+    btnTranslate: "🌐 ترجمة للإنجليزية",
+    lblAutotran: "ترجمة تلقائية للعربي",
+    lblStyle: "تحسين الأسلوب (Style)",
+    lblSeed: "Seed (-1 عشوائي)",
+    lblNeg: "الوصف السلبي (Negative Prompt)",
+    lblSpeed: "سرعة وجودة التوليد",
+    pFast: "⚡ سريع", pFastD: "تجربة سريعة",
+    pBal: "⚖️ متوسط", pBalD: "جودة متوازنة",
+    pQual: "🎨 بطيء", pQualD: "تفاصيل فائقة",
+    lblW: "العرض (Width)", lblH: "الارتفاع (Height)",
+    lblSteps: "الخطوات (Steps)",
+    genBtn: "توليد الصورة",
+    previewEmpty: "ستظهر الصورة المولدة هنا",
+    galleryTitle: "آخر الصور المولدة",
+    gLoad: "⚡ ضغط الكارت (GPU Load)",
+    gVram: "🗂️ ذاكرة الكارت (VRAM)",
+    gTemp: "🌡️ الحرارة (Temp)",
+    gPwr: "⚡ الطاقة (Power)",
+    gClk: "🔄 تردد GPU",
+    gMclk: "💾 تردد الذاكرة",
+    mTitle: "📦 إدارة النماذج المحلية",
+    sTitle: "⚙️ الإعدادات ومزودو API الخارجيين",
+    sLang: "لغة الواجهة (Language)",
+    sTran: "ترجمة الوصف العربي تلقائياً",
+    sProviders: "☁️ مزودو توليد الصور الخارجيون (APIs)",
+    sAdd: "➕ إضافة مزود API جديد",
+    sPname: "الاسم (Name)", sPtype: "النوع (Type)", sAddbtn: "إضافة المزود",
+    downloadBtn: "⬇️ تنزيل الصورة",
+    upscaleBtn: "🔍 تكبير بالذكاء الاصطناعي (4x)",
+    localOpt: "🖥️ محلي على كارت الشاشة (Local GPU)",
+    installed: "مثبت", notInstalled: "غير مثبت", recommended: "موصى به",
+    dlModel: "⬇️ تحميل النموذج",
+    ready: "جاهز",
+  },
+  en: {
+    title: "🎨 AI Image Studio — Local & Cloud",
+    btnModels: "📦 Models",
+    btnSettings: "⚙️ Settings & APIs",
+    btnLang: "🌐 العربية",
+    lblEngine: "Generation Engine (Local or External API)",
+    lblModel: "Local Model",
+    lblPrompt: "Prompt (Arabic or English)",
+    btnTranslate: "🌐 Translate to English",
+    lblAutotran: "Auto-translate Arabic",
+    lblStyle: "Style Enhancer",
+    lblSeed: "Seed (-1 random)",
+    lblNeg: "Negative Prompt",
+    lblSpeed: "Speed & Quality",
+    pFast: "⚡ Fast", pFastD: "Quick draft",
+    pBal: "⚖️ Balanced", pBalD: "Best balance",
+    pQual: "🎨 High", pQualD: "Fine details",
+    lblW: "Width", lblH: "Height",
+    lblSteps: "Steps",
+    genBtn: "Generate Image",
+    previewEmpty: "Generated image will appear here",
+    galleryTitle: "Recent Creations",
+    gLoad: "⚡ GPU Load",
+    gVram: "🗂️ VRAM Usage",
+    gTemp: "🌡️ Temperature",
+    gPwr: "⚡ Power Draw",
+    gClk: "🔄 GPU Clock",
+    gMclk: "💾 Memory Clock",
+    mTitle: "📦 Local Models Manager",
+    sTitle: "⚙️ Settings & External APIs",
+    sLang: "Interface Language",
+    sTran: "Auto-translate Arabic Prompts",
+    sProviders: "☁️ External Image API Providers",
+    sAdd: "➕ Add New API Provider",
+    sPname: "Name", sPtype: "Type", sAddbtn: "Add Provider",
+    downloadBtn: "⬇️ Download Image",
+    upscaleBtn: "🔍 AI Upscale (4x)",
+    localOpt: "🖥️ Local GPU Engine",
+    installed: "Installed", notInstalled: "Not Installed", recommended: "Recommended",
+    dlModel: "⬇️ Download Model",
+    ready: "Ready",
+  }
+};
+
+const PRESETS = {
+  fast:     { steps: 12, sampler: 'dpm++2m' },
+  balanced: { steps: 20, sampler: 'euler_a' },
+  quality:  { steps: 32, sampler: 'dpm++2m' },
+};
+
+let lang = 'ar';
+let appConfig = {};
+let catalogCache = [];
+let timerHandle = null;
+let startMs = 0;
+let currentFilename = null;
+let isBusy = false;
+
+function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
+
+function applyLanguage(newLang) {
+  lang = newLang === 'en' ? 'en' : 'ar';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  const map = {
+    't-title': 'title', 't-btn-models': 'btnModels', 't-btn-settings': 'btnSettings',
+    't-btn-lang': 'btnLang', 't-lbl-engine': 'lblEngine', 't-lbl-model': 'lblModel',
+    't-lbl-prompt': 'lblPrompt', 't-btn-translate': 'btnTranslate', 't-lbl-autotran': 'lblAutotran',
+    't-lbl-style': 'lblStyle', 't-lbl-seed': 'lblSeed', 't-lbl-neg': 'lblNeg',
+    't-lbl-speed': 'lblSpeed', 't-p-fast': 'pFast', 't-p-fast-d': 'pFastD',
+    't-p-bal': 'pBal', 't-p-bal-d': 'pBalD', 't-p-qual': 'pQual', 't-p-qual-d': 'pQualD',
+    't-lbl-w': 'lblW', 't-lbl-h': 'lblH', 't-lbl-steps': 'lblSteps', 'genBtn': 'genBtn',
+    't-gallery-title': 'galleryTitle', 't-g-load': 'gLoad', 't-g-vram': 'gVram',
+    't-g-temp': 'gTemp', 't-g-pwr': 'gPwr', 't-g-clk': 'gClk', 't-g-mclk': 'gMclk',
+    't-m-title': 'mTitle', 't-s-title': 'sTitle', 't-s-lang': 'sLang', 't-s-tran': 'sTran',
+    't-s-providers': 'sProviders', 't-s-add': 'sAdd', 't-s-pname': 'sPname',
+    't-s-ptype': 'sPtype', 't-s-addbtn': 'sAddbtn',
+  };
+  for (const [id, key] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(key);
+  }
+  const emptyEl = document.getElementById('t-preview-empty');
+  if (emptyEl) emptyEl.textContent = t('previewEmpty');
+  document.getElementById('cfgLang').value = lang;
+  renderEngineDropdown();
+  renderCatalog();
+  renderProviders();
+}
+
+async function toggleLang() {
+  await changeLanguage(lang === 'ar' ? 'en' : 'ar');
+}
+
+async function changeLanguage(newLang) {
+  applyLanguage(newLang);
+  await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ language: newLang })
+  });
+}
+
+async function updateAutoTranslate(val) {
+  document.getElementById('autoTranslateChk').checked = val;
+  document.getElementById('cfgAutoTran').value = String(val);
+  await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ auto_translate: val })
+  });
+}
+
+async function saveQuickSetting() {
+  await updateAutoTranslate(document.getElementById('autoTranslateChk').checked);
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function selectPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  document.getElementById('steps').value = p.steps;
+  document.getElementById('sampler').value = p.sampler;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+}
+
+function formatElapsed(ms) {
+  const s = ms / 1000;
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+}
+
+function startTimer() {
+  stopTimer();
+  startMs = performance.now();
+  const el = document.getElementById('timer');
+  el.textContent = '⏱️ 00:00.0';
+  timerHandle = setInterval(() => { el.textContent = '⏱️ ' + formatElapsed(performance.now() - startMs); }, 100);
+}
+
+function stopTimer(finalSec = null) {
+  if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  if (finalSec !== null) document.getElementById('timer').textContent = '⏱️ ' + formatElapsed(finalSec * 1000);
+}
+
+function setProgress(pct, text, isDone = false) {
+  const fill = document.getElementById('barFill');
+  fill.style.width = `${pct}%`;
+  fill.classList.toggle('done', isDone);
+  document.getElementById('pctLabel').textContent = `${pct}%`;
+  document.getElementById('status').textContent = text;
+}
+
+function setBusy(busy) {
+  isBusy = busy;
+  document.getElementById('genBtn').disabled = busy;
+  const u = document.getElementById('upscaleBtn');
+  if (u) u.disabled = busy;
+}
+
+async function readSSE(res, onEvent) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const events = buf.split('\n\n');
+    buf = events.pop() || '';
+    for (const raw of events) {
+      const line = raw.split('\n').find(l => l.startsWith('data: '));
+      if (!line) continue;
+      onEvent(JSON.parse(line.slice(6)));
+    }
+  }
+}
+
+function renderEngineDropdown() {
+  const sel = document.getElementById('engineSelect');
+  if (!sel) return;
+  const prev = sel.value || appConfig.active_engine || 'local';
+  sel.innerHTML = '';
+  const localOpt = document.createElement('option');
+  localOpt.value = 'local';
+  localOpt.textContent = t('localOpt');
+  sel.appendChild(localOpt);
+  (appConfig.providers || []).forEach(p => {
+    if (!p.enabled) return;
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = `☁️ ${lang === 'en' ? (p.name_en || p.name) : p.name}`;
+    sel.appendChild(o);
+  });
+  sel.value = prev;
+  if (!sel.value) sel.value = 'local';
+  onEngineChange();
+}
+
+function onEngineChange() {
+  const isLocal = document.getElementById('engineSelect').value === 'local';
+  document.getElementById('localModelWrap').style.display = isLocal ? 'block' : 'none';
+  document.getElementById('localParamsWrap').style.display = isLocal ? 'block' : 'none';
+}
+
+function renderCatalog() {
+  const el = document.getElementById('catalogList');
+  if (!el) return;
+  el.innerHTML = '';
+  catalogCache.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'item-card';
+    const desc = lang === 'ar' ? m.desc_ar : m.desc_en;
+    const statusTag = m.installed
+      ? `<span class="tag ok">${t('installed')} (${m.actual_size_mb} MB)</span>`
+      : `<span class="tag">${t('notInstalled')}</span>`;
+    const recTag = m.recommended ? `<span class="tag">${t('recommended')}</span>` : '';
+    div.innerHTML = `
+      <div style="flex:1;min-width:220px">
+        <div style="font-weight:bold;margin-bottom:4px">${m.name}</div>
+        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px">${desc}</div>
+        <div>${statusTag}${recTag}<span class="tag">${m.size_label}</span><span class="tag">VRAM ≥ ${m.min_vram_gb}GB</span></div>
+      </div>
+      <div>
+        ${m.installed ? '' : `<button class="mini-btn" onclick="downloadModel('${m.id}', '${m.name}')">${t('dlModel')}</button>`}
+      </div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+async function downloadModel(modelId, name) {
+  const box = document.getElementById('dlProgressBox');
+  box.style.display = 'block';
+  document.getElementById('dlTitle').textContent = name;
+  document.getElementById('dlPct').textContent = '0%';
+  document.getElementById('dlBar').style.width = '2%';
+  document.getElementById('dlStatus').textContent = '...';
+  try {
+    const res = await fetch('/api/models/download', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ model_id: modelId })
+    });
+    await readSSE(res, (evt) => {
+      if (evt.type === 'progress') {
+        document.getElementById('dlPct').textContent = `${evt.percent}%`;
+        document.getElementById('dlBar').style.width = `${evt.percent}%`;
+        document.getElementById('dlStatus').textContent = evt.message;
+      } else if (evt.type === 'error') {
+        document.getElementById('dlStatus').textContent = evt.message;
+      } else if (evt.type === 'done') {
+        document.getElementById('dlPct').textContent = '100%';
+        document.getElementById('dlBar').style.width = '100%';
+        document.getElementById('dlStatus').textContent = evt.message;
+        refreshModels();
+      }
+    });
+  } catch (e) {
+    document.getElementById('dlStatus').textContent = e.message;
+  }
+}
+
+function renderProviders() {
+  const el = document.getElementById('providersList');
+  if (!el) return;
+  el.innerHTML = '';
+  (appConfig.providers || []).forEach(p => {
+    const div = document.createElement('div');
+    div.className = 'item-card';
+    div.innerHTML = `
+      <div style="flex:1;min-width:220px">
+        <div style="font-weight:bold">${lang === 'en' ? (p.name_en || p.name) : p.name}</div>
+        <div style="font-size:0.78rem;color:var(--muted)">${p.type} • ${p.model}</div>
+        <input style="margin-top:6px;font-size:0.8rem" type="password" placeholder="API Key (optional)" value="${p.api_key || ''}" onchange="updateProviderKey('${p.id}', this.value)">
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <label class="chk-label"><input type="checkbox" ${p.enabled ? 'checked' : ''} onchange="toggleProvider('${p.id}', this.checked)"> ON</label>
+        ${p.builtin ? '' : `<button class="danger-btn" onclick="deleteProvider('${p.id}')">🗑️</button>`}
+      </div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+async function updateProviderKey(id, api_key) {
+  appConfig = await (await fetch('/api/config', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ provider_updates: [{ id, api_key }] })
+  })).json();
+}
+
+async function toggleProvider(id, enabled) {
+  appConfig = await (await fetch('/api/config', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ provider_updates: [{ id, enabled }] })
+  })).json();
+  renderEngineDropdown();
+}
+
+async function addProvider() {
+  const name = document.getElementById('newPName').value.trim();
+  const type = document.getElementById('newPType').value;
+  const endpoint = document.getElementById('newPEndpoint').value.trim();
+  const model = document.getElementById('newPModel').value.trim();
+  const api_key = document.getElementById('newPKey').value.trim();
+  if (!name || !endpoint) { alert('Name & Endpoint are required'); return; }
+  const data = await (await fetch('/api/providers', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ name, type, endpoint, model, api_key })
+  })).json();
+  appConfig = data.config;
+  document.getElementById('newPName').value = '';
+  document.getElementById('newPEndpoint').value = '';
+  document.getElementById('newPModel').value = '';
+  document.getElementById('newPKey').value = '';
+  renderProviders();
+  renderEngineDropdown();
+}
+
+async function deleteProvider(id) {
+  appConfig = await (await fetch(`/api/providers/${id}`, { method: 'DELETE' })).json();
+  renderProviders();
+  renderEngineDropdown();
+}
+
+async function translatePrompt() {
+  const box = document.getElementById('prompt');
+  const txt = box.value.trim();
+  if (!txt) return;
+  try {
+    const res = await fetch('/api/translate', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Error');
+    box.value = data.translated;
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function refreshModels() {
+  const m = await (await fetch('/api/models')).json();
+  catalogCache = m.catalog || [];
+  const sel = document.getElementById('model');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  (m.models || []).forEach(name => {
+    const o = document.createElement('option');
+    o.value = name; o.textContent = name;
+    sel.appendChild(o);
+  });
+  if (prev && m.models.includes(prev)) sel.value = prev;
+  renderCatalog();
+}
+
+async function loadGallery() {
+  const g = await (await fetch('/api/gallery')).json();
+  const el = document.getElementById('gallery');
+  el.innerHTML = '';
+  (g.images || []).forEach(url => {
+    const img = document.createElement('img');
+    img.src = url;
+    img.onclick = () => showPreview(url, url.split('/').pop(), '', '');
+    el.appendChild(img);
+  });
+}
+
+function showPreview(url, filename, badgeText, translatedPrompt) {
+  currentFilename = filename;
+  const badge = badgeText ? `<div class="result-badge">${badgeText}</div>` : '';
+  const tran = translatedPrompt ? `<div class="translated-note">🌐 ${translatedPrompt}</div>` : '';
+  document.getElementById('preview').innerHTML = `
+    <img src="${url}">
+    ${badge}
+    ${tran}
+    <div class="actions-bar">
+      <a class="action-btn btn-download" href="${url}" download="${filename}">${t('downloadBtn')}</a>
+      <button id="upscaleBtn" class="action-btn btn-upscale" onclick="upscaleCurrent()">${t('upscaleBtn')}</button>
+    </div>
+  `;
+}
+
+async function generate() {
+  if (isBusy) return;
+  let prompt = document.getElementById('prompt').value.trim();
+  if (!prompt) { alert('Please enter a prompt'); return; }
+  const style = document.getElementById('stylePreset').value;
+  if (style) prompt = `${prompt}, ${style}`;
+
+  setBusy(true);
+  setProgress(2, '...', false);
+  startTimer();
+
+  try {
+    const res = await fetch('/api/generate_stream', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        prompt,
+        negative_prompt: document.getElementById('neg').value,
+        engine: document.getElementById('engineSelect').value,
+        model: document.getElementById('model').value,
+        width: parseInt(document.getElementById('width').value),
+        height: parseInt(document.getElementById('height').value),
+        steps: parseInt(document.getElementById('steps').value),
+        cfg_scale: parseFloat(document.getElementById('cfg').value),
+        sampler: document.getElementById('sampler').value,
+        seed: parseInt(document.getElementById('seed').value),
+        vae_tiling: true,
+        auto_translate: document.getElementById('autoTranslateChk').checked,
+      })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    await readSSE(res, (evt) => {
+      if (evt.type === 'progress') {
+        setProgress(evt.percent, evt.message, false);
+      } else if (evt.type === 'error') {
+        throw new Error(evt.message);
+      } else if (evt.type === 'done') {
+        stopTimer(evt.elapsed_seconds);
+        const parts = [`⏱️ ${evt.elapsed_seconds}s`];
+        if (evt.engine_label) parts.push(evt.engine_label);
+        if (evt.sampling_seconds !== null && evt.sampling_seconds !== undefined) parts.push(`Gen: ${evt.sampling_seconds}s`);
+        if (evt.vae_seconds !== null && evt.vae_seconds !== undefined) parts.push(`VAE: ${evt.vae_seconds}s`);
+        setProgress(100, `Done (${evt.elapsed_seconds}s)`, true);
+        showPreview(evt.image_url, evt.filename, parts.join(' • '), evt.translated_prompt || '');
+        loadGallery();
+      }
+    });
+  } catch (e) {
+    stopTimer();
+    setProgress(0, e.message, false);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function upscaleCurrent() {
+  if (isBusy || !currentFilename) return;
+  setBusy(true);
+  setProgress(3, '...', false);
+  startTimer();
+
+  try {
+    const res = await fetch('/api/upscale_stream', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ filename: currentFilename })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    await readSSE(res, (evt) => {
+      if (evt.type === 'progress') {
+        setProgress(evt.percent, evt.message, false);
+      } else if (evt.type === 'error') {
+        throw new Error(evt.message);
+      } else if (evt.type === 'done') {
+        stopTimer(evt.elapsed_seconds);
+        setProgress(100, `4x Done (${evt.elapsed_seconds}s)`, true);
+        showPreview(evt.image_url, evt.filename, `🔍 4x Upscaled in ${evt.elapsed_seconds}s`, '');
+        loadGallery();
+      }
+    });
+  } catch (e) {
+    stopTimer();
+    setProgress(0, e.message, false);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function updateGPU() {
+  try {
+    const g = await (await fetch('/api/gpu')).json();
+    document.getElementById('gpuTitle').textContent = g.name || 'GPU Monitor';
+    document.getElementById('gpuStatus').textContent = g.available ? `${g.vendor} • Live` : 'N/A';
+    document.getElementById('gpuDot').style.background = g.available ? '#22c55e' : '#64748b';
+
+    document.getElementById('v-busy').textContent = g.busy_pct;
+    document.getElementById('g-busy').style.width = `${Math.min(100, g.busy_pct)}%`;
+
+    document.getElementById('v-vram-used').textContent = g.vram_used_mb;
+    document.getElementById('v-vram-total').textContent = g.vram_total_mb;
+    document.getElementById('v-vram-pct').textContent = g.vram_total_mb ? `(${g.vram_pct}%)` : '';
+    document.getElementById('g-vram').style.width = `${Math.min(100, g.vram_pct)}%`;
+
+    document.getElementById('v-temp').textContent = g.temp_c;
+    document.getElementById('g-temp').style.width = `${Math.min(100, g.temp_c)}%`;
+
+    document.getElementById('v-power').textContent = g.power_w;
+    document.getElementById('g-power').style.width = `${Math.min(100, Math.round((g.power_w / 200) * 100))}%`;
+
+    document.getElementById('v-gpuclock').textContent = g.gpu_mhz;
+    document.getElementById('g-gpuclock').style.width = `${Math.min(100, Math.round((g.gpu_mhz / 1600) * 100))}%`;
+
+    document.getElementById('v-memclock').textContent = g.mem_mhz;
+    document.getElementById('g-memclock').style.width = `${Math.min(100, Math.round((g.mem_mhz / 2200) * 100))}%`;
+  } catch (e) {
+    document.getElementById('gpuDot').style.background = '#ef4444';
+  }
+}
+
+async function init() {
+  appConfig = await (await fetch('/api/config')).json();
+  document.getElementById('autoTranslateChk').checked = !!appConfig.auto_translate;
+  document.getElementById('cfgAutoTran').value = String(!!appConfig.auto_translate);
+
+  const sys = await (await fetch('/api/system')).json();
+  document.getElementById('hwBadge').textContent = `${sys.gpu_name} • ${sys.backend}${sys.vram_total_mb ? ` (${Math.round(sys.vram_total_mb/1024)}GB)` : ''}`;
+
+  await refreshModels();
+  applyLanguage(appConfig.language || 'ar');
+  loadGallery();
+  updateGPU();
+  setInterval(updateGPU, 2000);
+}
+init();
+</script>
+</body>
+</html>
